@@ -1,0 +1,7 @@
+.venv/
+data/
+test-prints/
+config.json
+__pycache__/
+.claude/
+print-shop-demo.html

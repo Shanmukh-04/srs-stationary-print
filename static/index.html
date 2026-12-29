@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SRS Stationary: print from your phone</title>
+<style>
+:root{--blue:#1d4ed8;--ink:#0f172a;--mute:#5b6472;--line:#dfe3ea}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:#f6f7f9;color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px 20px;font-weight:800;font-size:20px}
+header span{color:var(--blue)}
+main{max-width:620px;margin:0 auto;padding:24px 16px}
+.eyebrow{color:var(--blue);font-weight:700;font-size:13px;letter-spacing:.08em}
+h1{font-size:clamp(32px,8vw,48px);line-height:1.1;margin:8px 0 12px}
+.lead,.muted{color:var(--mute);line-height:1.5}.muted{font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.drop{display:block;border:2px dashed #93a8e8;border-radius:14px;padding:28px;text-align:center;background:#fff;cursor:pointer;margin-bottom:14px}
+.drop input{position:absolute;opacity:0;width:1px}.drop:focus-within{outline:3px solid var(--blue)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+label{font-size:13px;color:var(--mute)}
+select,input[type=text],input[type=tel],input[type=number]{display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;margin-top:4px;background:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.name{font-weight:600;overflow-wrap:anywhere}
+button{background:var(--blue);color:#fff;border:1px solid var(--blue);border-radius:10px;padding:12px 20px;font:inherit;font-weight:600;cursor:pointer}
+button.alt{background:#fff;color:var(--ink);border-color:var(--line);padding:8px 12px}
+button:disabled{opacity:.45;cursor:default}
+.err{color:#b91c1c;margin:8px 0}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>SRS <span>Stationary</span></header>
+<main>
+  <div id="form">
+    <div class="eyebrow">SCAN · UPLOAD · PRINT</div>
+    <h1>Send your files.<br>Collect your prints.</h1>
+    <p class="lead">Black and white on A4 paper. Printing starts when you send.</p>
+    <label class="drop"><b>Tap to add files</b><br><span class="muted">PDF, Word, JPG or PNG, up to 20 MB each</span>
+      <input id="pick" type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></label>
+    <div id="files"></div>
+    <div class="card">
+      <label>Your name<input type="text" id="cname" maxlength="40" autocomplete="name"></label>
+      <div class="err" id="err" role="alert"></div>
+      <button id="send" disabled>Send to print</button>
+    </div>
+  </div>
+  <div id="sent" class="card" hidden>
+    <h1 id="number"></h1>
+    <p class="lead" id="state" role="status"></p>
+    <button id="again">Print something else</button>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let files = [], timer;
+
+const read = file => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.split(',')[1] || '');
+  r.onerror = no;
+  r.readAsDataURL(file);
+});
+
+async function api(path, body){
+  const r = await fetch(path, body && {method:'POST', body:JSON.stringify(body)});
+  const out = await r.json();
+  if (!r.ok) throw new Error(out.error);
+  return out;
+}
+const show = e => $('err').textContent = e instanceof TypeError ? 'No connection. Check your internet and try again.' : e.message;
+
+$('pick').onchange = async e => {
+  $('err').textContent = '';
+  for (const file of [...e.target.files]) {
+    try {
+      if (files.length >= 5) throw new Error('Add at most 5 files in one order.');
+      if (file.size > 20*1024*1024) throw new Error(file.name + ' is larger than 20 MB.');
+      const data = await read(file);
+      const {pages} = await api('/api/count', {name:file.name, data});
+      files.push({name:file.name, data, pages, copies:1, sides:'one', binding:'none'});
+    } catch (err) { show(err); }
+  }
+  e.target.value = '';
+  draw();
+};
+
+function el(tag, props = {}, ...children){
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...children);
+  return n;
+}
+function choice(f, key, label, options){
+  const s = el('select', {onchange: () => { f[key] = s.value; }},
+    ...options.map(([v,t]) => el('option', {value:v, textContent:t})));
+  s.value = f[key];
+  return el('label', {}, label, s);
+}
+function draw(){
+  $('files').replaceChildren(...files.map(f => {
+    const copies = el('input', {type:'number', min:1, max:20, value:f.copies,
+      oninput: () => { f.copies = Math.min(20, Math.max(1, parseInt(copies.value) || 1)); },
+      onblur: () => copies.value = f.copies});
+    return el('div', {className:'card'},
+      el('div', {className:'row'}, el('span', {className:'name', textContent:f.name}),
+        el('button', {className:'alt', textContent:'Remove', onclick: () => { files.splice(files.indexOf(f), 1); draw(); }})),
+      el('div', {className:'muted', textContent: f.pages === null ? 'Pages are counted at the shop' : f.pages + ' page(s)'}),
+      el('div', {className:'grid'},
+        choice(f, 'sides', 'Sides', [['one','One side'],['two','Two sides']]),
+        choice(f, 'binding', 'Binding', [['none','None'],['staple','Staple'],['spiral','Spiral']]),
+        el('label', {}, 'Copies', copies)));
+  }));
+  ready();
+}
+function ready(){ $('send').disabled = !files.length; }
+
+const words = {waiting:'Waiting for the shop printer.', printing:'Printing now.', printed:'Sent to the printer. Collect it at the counter.'};
+async function watch(token){
+  let again = true;
+  try {
+    const s = await api('/api/orders/' + token);
+    $('state').textContent = s.status === 'failed' ? (s.message || 'Could not print. Ask at the counter.') : words[s.status];
+    again = s.status === 'waiting' || s.status === 'printing';
+  } catch {}
+  if (again) timer = setTimeout(() => watch(token), 3000);
+}
+
+$('send').onclick = async () => {
+  $('err').textContent = '';
+  $('send').disabled = true;
+  try {
+    const out = await api('/api/orders', {name:$('cname').value, 
+      files: files.map(({pages, ...f}) => f)});
+    $('number').textContent = 'Order #' + out.number;
+    $('state').textContent = words.waiting;
+    $('form').hidden = true; $('sent').hidden = false;
+    files = []; draw(); scrollTo(0,0);
+    watch(out.token);
+  } catch (e) { show(e); ready(); }
+};
+$('again').onclick = () => { clearTimeout(timer); $('sent').hidden = true; $('form').hidden = false; };
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "server_url": "http://127.0.0.1:8000",
+  "shop_key": "paste-the-shop-key-here",
+  "printer": "",
+  "reverse_backs": false
+}
