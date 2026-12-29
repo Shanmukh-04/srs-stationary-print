@@ -17,21 +17,19 @@ class AgentTests(unittest.TestCase):
         agent.print_order(o, lambda pdf: printed.append(texts(pdf)), lambda: flips.append(1))
         return printed, flips
 
-    def test_one_sided_slip_then_copies(self):
+    def test_one_sided_prints_only_the_document(self):
         printed, flips = self.run_order(order("one", copies=2))
-        self.assertIn("Order #7", printed[0][0])
-        self.assertNotIn("Collect", printed[0][0])
-        self.assertEqual(printed[1], ["page 1", "page 2", "page 3"] * 2)
+        self.assertEqual(printed, [["page 1", "page 2", "page 3"] * 2])
         self.assertEqual(flips, [])
 
     def test_two_sided_asks_to_turn_once(self):
         printed, flips = self.run_order(order("two"))
-        self.assertEqual(printed[1:], [["page 1", "page 3"], ["page 2", ""]])
+        self.assertEqual(printed, [["page 1", "page 3"], ["page 2", ""]])
         self.assertEqual(flips, [1])
 
     def test_single_page_two_sided_needs_no_turn(self):
         printed, flips = self.run_order(order("two", pages=1))
-        self.assertEqual((printed[1], flips), (["page 1"], []))
+        self.assertEqual((printed, flips), ([["page 1"]], []))
 
     def test_over_limit_prints_nothing(self):
         printed = []

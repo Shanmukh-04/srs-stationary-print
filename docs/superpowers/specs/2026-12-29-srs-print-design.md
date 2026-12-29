@@ -2,6 +2,8 @@
 
 **Change after testing:** no prices or payment wording anywhere (page or slip). The shopkeeper works out the money. This replaces the price rules below.
 
+**Later change:** no order slip; only the customer's document prints.
+
 ## What and why
 A customer scans the shop's QR code, uploads a document on their phone, and it prints on the shop's Canon LBP6030B. The shopkeeper does not check or approve orders. They collect the money at the counter.
 

@@ -1,7 +1,6 @@
 """Runs on the shop computer: takes orders from the website and prints them."""
 import argparse
 import base64
-import html
 import json
 import tempfile
 import time
@@ -11,16 +10,6 @@ from pathlib import Path
 import pymupdf
 
 import core
-
-
-def make_slip(order, rows):
-    lines = "".join(f"<p>{html.escape(r)}</p>" for r in rows)
-    body = (f"<h1>{html.escape(core.SHOP)}</h1><h2>Order #{order['number']}</h2>"
-            f"<p>{html.escape(order['name'])}</p>{lines}")
-    doc = pymupdf.open()
-    page = doc.new_page(width=core.A4[0], height=core.A4[1])
-    page.insert_htmlbox(pymupdf.Rect(50, 50, 545, 790), body)
-    return doc.tobytes()
 
 
 def repeat(pdf, copies):
@@ -33,7 +22,7 @@ def repeat(pdf, copies):
 
 def print_order(order, send, ask_turn, reverse_backs=False):
     """Prepare every file first, so a bad one stops the order before any paper is used."""
-    jobs, rows, sides = [], [], 0
+    jobs, sides = [], 0
     with tempfile.TemporaryDirectory() as tmp:
         for i, f in enumerate(order["files"]):
             path = Path(tmp) / f"{i}.{core.extension(f['name'])}"
@@ -44,11 +33,8 @@ def print_order(order, send, ask_turn, reverse_backs=False):
             sides += pages * f["copies"]
             two = f["sides"] == "two" and pages > 1
             jobs.append((pdf, f["copies"], two))
-            rows.append(f"{f['name']}: {pages} page(s) x {f['copies']}, "
-                        f"{'two sides' if two else 'one side'}, binding: {f['binding']}")
     if sides > core.MAX_SIDES:
         raise ValueError(f"More than {core.MAX_SIDES} pages. Ask at the counter.")
-    send(make_slip(order, rows))
     for pdf, copies, two in jobs:
         if two:
             fronts, backs = core.split_duplex(pdf, copies, reverse_backs)
